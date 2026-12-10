@@ -1,0 +1,35 @@
+# Levanta la app con MySQL igual que en producción:
+#   docker compose up --build
+# y abre http://localhost:8080
+services:
+  db:
+    image: mysql:8.4
+    environment:
+      MYSQL_DATABASE: restaurante
+      MYSQL_USER: restaurante
+      MYSQL_PASSWORD: restaurante
+      MYSQL_ROOT_PASSWORD: root
+    volumes:
+      - datos-mysql:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-urestaurante", "-prestaurante"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  app:
+    build: .
+    ports:
+      - "8080:8080"
+    environment:
+      SPRING_PROFILES_ACTIVE: prod
+      DB_URL: jdbc:mysql://db:3306/restaurante
+      DB_USER: restaurante
+      DB_PASSWORD: restaurante
+      JWT_SECRET: ${JWT_SECRET:-cambia-esta-clave-por-una-larga-y-aleatoria-123}
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  datos-mysql:
