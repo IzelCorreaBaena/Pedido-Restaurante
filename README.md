@@ -5,6 +5,7 @@
 ![Spring Boot 4](https://img.shields.io/badge/Spring%20Boot-4.2-6DB33F)
 ![MySQL](https://img.shields.io/badge/MySQL-8-4479A1)
 ![Docker](https://img.shields.io/badge/Docker-listo-2496ED)
+[![Demo](https://img.shields.io/badge/demo-online-brightgreen)](https://pedido-restaurante-production.up.railway.app)
 
 Aplicación web para gestionar los pedidos de un restaurante, con tres perfiles:
 
@@ -14,7 +15,12 @@ Aplicación web para gestionar los pedidos de un restaurante, con tres perfiles:
 
 Backend con **API REST en Spring Boot**, seguridad con **JWT y roles**, persistencia con **JPA (H2 en desarrollo / MySQL en producción)**, **33 tests automáticos**, documentación con **Swagger** e integración continua con **GitHub Actions**.
 
-<!-- 🔗 Demo online: añade aquí el enlace cuando lo despliegues (ver "Desplegar en Railway") -->
+### 🔗 [Ver la demo online](https://pedido-restaurante-production.up.railway.app)
+
+Desplegada en Railway con MySQL. Usuarios de prueba: `cocina / cocina123` y `admin / admin123`.
+Al estar en un plan gratuito, la primera visita puede tardar unos segundos mientras la app arranca.
+
+📄 API documentada: [Swagger UI](https://pedido-restaurante-production.up.railway.app/swagger-ui.html)
 
 ![Carta del cliente](docs/capturas/01-carta.png)
 
@@ -264,7 +270,41 @@ stateDiagram-v2
 
 ---
 
-## 💻 Autoría
+## 👥 Equipo y reparto del trabajo
+
+El proyecto empezó en febrero de 2026 como trabajo en pareja y después lo he seguido desarrollando yo para dejarlo listo como proyecto de portfolio. Este es el reparto real, según el historial de commits:
+
+### Izel Correa Baena — [@IzelCorreaBaena](https://github.com/IzelCorreaBaena)
+- Creación del proyecto Spring Boot y primera versión del modelo, el controlador REST y la web
+- Flujo de estados del pedido (`avanzarEstado`) y su integración en el frontend
+- Persistencia en ficheros JSON de la primera versión y corrección de errores del controlador y del `script.js`
+- Diseño del nuevo modelo de datos con entidades JPA (mesas, artículos, pedidos, líneas y usuarios)
+- Planificación de la evolución del proyecto: migración a base de datos, seguridad con JWT y despliegue
+- Dirección de la versión final, integración de los cambios y despliegue en Railway con MySQL
+
+### Joaquín — [@Haise232](https://github.com/Haise232)
+- Diseño visual de la aplicación: hoja de estilos global y tema (base del aspecto actual)
+- Panel de administración: gestión de mesas, del menú y de los pedidos
+- Ventanas modales propias para confirmar, editar artículos y cambiar estados
+- Historial de pedidos y estadísticas diarias de ventas
+- Mejoras de la vista del cliente: carrito, emojis de los platos y relación pedido–mesa
+
+### Asistente de IA (Claude, de Anthropic)
+Usado como herramienta de desarrollo, con los cambios revisados e integrados mediante *pull requests*:
+- Primera versión del README y corrección de errores (junio 2026)
+- Reestructuración para la versión 1.0 (diciembre 2026): finalización de la migración a JPA, arquitectura por capas con DTOs y validación, Spring Security con JWT y roles, cálculo de importes con `BigDecimal` en el servidor, corrección de vulnerabilidades (precios enviados por el cliente y XSS), 33 tests, CI con GitHub Actions, Docker, Swagger y adaptación del frontend a la nueva API
+
+### Historia del proyecto
+
+| Fecha | Versión | Qué cambió |
+|---|---|---|
+| Febrero 2026 | 0.1 | Primera versión funcional en pareja: carta, cocina, administración y persistencia en JSON |
+| Junio 2026 | 0.2 | README, corrección de errores y diseño de las entidades JPA |
+| Diciembre 2026 | 1.0 | Base de datos MySQL, seguridad con JWT, tests, Docker, CI y despliegue en Railway |
+
+---
+
+## 📬 Contacto
 
 **Izel Correa Baena** — Estudiante de DAM en el CIFP Villa de Agüimes (Gran Canaria)
 
