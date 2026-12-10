@@ -1,30 +1,47 @@
 # 🍽️ Pedido Restaurante
 
-Sistema web de gestión de pedidos para restaurantes con tres roles diferenciados: **cliente**, **trabajador de cocina** y **administrador**.
+[![CI](https://github.com/IzelCorreaBaena/Pedido-Restaurante/actions/workflows/ci.yml/badge.svg)](https://github.com/IzelCorreaBaena/Pedido-Restaurante/actions/workflows/ci.yml)
+![Java 21](https://img.shields.io/badge/Java-21-orange)
+![Spring Boot 4](https://img.shields.io/badge/Spring%20Boot-4.2-6DB33F)
+![MySQL](https://img.shields.io/badge/MySQL-8-4479A1)
+![Docker](https://img.shields.io/badge/Docker-listo-2496ED)
+
+Aplicación web para gestionar los pedidos de un restaurante, con tres perfiles:
+
+- **Cliente** (sin registro): consulta la carta, hace su pedido desde la mesa y pide la cuenta.
+- **Cocina** (con login): ve los pedidos en tiempo real, los avanza de estado y confirma los cobros.
+- **Administración** (con login): gestiona la carta y las mesas, corrige pedidos y consulta las ventas del día.
+
+Backend con **API REST en Spring Boot**, seguridad con **JWT y roles**, persistencia con **JPA (H2 en desarrollo / MySQL en producción)**, **33 tests automáticos**, documentación con **Swagger** e integración continua con **GitHub Actions**.
+
+<!-- 🔗 Demo online: añade aquí el enlace cuando lo despliegues (ver "Desplegar en Railway") -->
+
+![Carta del cliente](docs/capturas/01-carta.png)
+
+| Panel de cocina | Panel de administración |
+|---|---|
+| ![Cocina](docs/capturas/03-cocina.png) | ![Admin](docs/capturas/05-admin.png) |
 
 ---
 
-## ✨ Características
+## ✨ Funcionalidades
 
-### 👤 Vista Cliente
-- Selección de mesa y registro de nombre
-- Carta interactiva con categorías, descripción y precio
-- Añadir artículos al pedido con un clic
-- Solicitar la cuenta y elegir método de pago (efectivo o tarjeta)
-- Resumen del pedido con subtotal, IGIC (7%) y total
+### 👤 Cliente
+- Carta agrupada por categorías (entrantes, principales, postres, bebidas)
+- Carrito con cantidades y desglose de **subtotal, IGIC (7 %) y total**
+- Si el mismo cliente vuelve a pedir en la misma mesa, los platos se **añaden a su pedido abierto**
+- Pedir la cuenta eligiendo tarjeta o efectivo
 
-### 👨‍🍳 Vista Cocina (Trabajador)
-- Panel en tiempo real de todos los pedidos activos
-- Cambio de estado: `En preparación → Listo para entregar → Entregado`
-- Notificaciones de cuentas solicitadas con método de pago
-- Actualización automática cada 5 segundos
+### 👨‍🍳 Cocina
+- Panel que se actualiza solo cada 5 segundos
+- Flujo de estados: `En preparación → Listo para entregar → Entregado`
+- Avisos de las mesas que han pedido la cuenta y botón para confirmar el cobro
 
-### 🛠️ Vista Administración
-- Gestión completa del menú (añadir, editar, eliminar artículos)
-- Configuración del número de mesas del restaurante
-- Historial de pedidos pagados del día
-- Estadísticas diarias: ventas totales, número de pedidos y métodos de pago
-- Limpieza del historial
+### 🛠️ Administración
+- Alta, edición y baja de platos (la baja es lógica: los pedidos antiguos los conservan)
+- Configuración del número de mesas
+- Cambio manual del estado de un pedido
+- Resumen del día: ventas, pedidos cobrados y reparto tarjeta/efectivo
 
 ---
 
@@ -32,96 +49,223 @@ Sistema web de gestión de pedidos para restaurantes con tres roles diferenciado
 
 | Capa | Tecnología |
 |------|-----------|
-| Backend | Java 21 + Spring Boot 4.0 |
-| API | REST (Spring MVC) |
-| Persistencia | JSON (ficheros locales) |
-| Frontend | HTML5, CSS3, JavaScript (Vanilla) |
-| Build | Maven |
+| Lenguaje | Java 21 |
+| Framework | Spring Boot 4.2 (Web MVC, Data JPA, Validation) |
+| Seguridad | Spring Security + OAuth2 Resource Server (JWT HS256), BCrypt |
+| Base de datos | H2 (desarrollo y tests) · MySQL 8 (producción) |
+| Documentación API | springdoc-openapi (Swagger UI) |
+| Tests | JUnit 5, AssertJ, MockMvc, Spring Boot Test |
+| Frontend | HTML5, CSS3, JavaScript (vanilla, sin frameworks) |
+| DevOps | Maven, Docker (multi-stage), Docker Compose, GitHub Actions |
 
 ---
 
-## 🚀 Cómo ejecutar
+## 🏗️ Arquitectura
 
-### Requisitos
-- Java 21+
-- Maven 3.8+
+Arquitectura en capas clásica de Spring:
 
-### Pasos
-
-```bash
-# Clona el repositorio
-git clone https://github.com/izelcorreabaena/pedido-restaurante.git
-cd pedido-restaurante/demo
-
-# Ejecuta la aplicación
-mvn spring-boot:run
+```
+controller  →  service  →  repository  →  base de datos
+   (DTOs)      (lógica)     (Spring Data JPA)
 ```
 
-Abre el navegador en: [http://localhost:8080](http://localhost:8080)
+```
+src/main/java/com/izel/restaurante/
+├── controller/   # Endpoints REST: Auth, Carta, Pedido, Admin
+├── service/      # Casos de uso y transacciones
+├── repository/   # Interfaces Spring Data JPA
+├── model/        # Entidades JPA con las reglas de negocio (Pedido, Mesa, Articulo...)
+├── dto/          # Objetos de entrada/salida de la API (records) con validación
+├── security/     # Configuración de Spring Security y emisión de JWT
+├── exception/    # Excepciones propias + manejador global (Problem Details)
+└── config/       # Swagger, datos iniciales, reloj
+```
+
+### Modelo de datos
+
+```mermaid
+erDiagram
+    MESAS ||--o{ PEDIDOS : tiene
+    PEDIDOS ||--|{ LINEAS_PEDIDO : contiene
+    ARTICULOS ||--o{ LINEAS_PEDIDO : aparece_en
+    MESAS {
+        bigint id PK
+        int numero UK
+        boolean activa
+    }
+    PEDIDOS {
+        bigint id PK
+        bigint mesa_id FK
+        varchar nombre_cliente
+        varchar estado
+        varchar metodo_pago
+        datetime fecha_creacion
+        datetime fecha_pago
+    }
+    LINEAS_PEDIDO {
+        bigint id PK
+        bigint pedido_id FK
+        bigint articulo_id FK
+        int cantidad
+        decimal precio_unitario
+    }
+    ARTICULOS {
+        bigint id PK
+        varchar nombre
+        varchar descripcion
+        decimal precio
+        varchar categoria
+        boolean activo
+    }
+    USUARIOS {
+        bigint id PK
+        varchar username UK
+        varchar password_hash
+        varchar nombre
+        varchar rol
+        boolean activo
+    }
+```
+
+### Decisiones técnicas
+
+- **Los precios los calcula el servidor.** El cliente solo envía `articuloId` y `cantidad`; así nadie puede manipular el precio desde el navegador.
+- **`BigDecimal` para el dinero**, con redondeo `HALF_UP` a céntimos (nunca `double`).
+- **Precio congelado en cada línea**: si cambia la carta, los pedidos ya hechos no varían.
+- **Reglas de negocio dentro de la entidad `Pedido`** (no se puede cobrar sin pedir la cuenta, ni añadir platos a un pedido cerrado…), probadas con tests unitarios sin Spring.
+- **API sin estado con JWT**: el token lleva el rol (`ADMIN` o `COCINA`) y Spring Security protege cada ruta según ese rol.
+- **Errores uniformes** con el estándar *Problem Details* (RFC 9457) y los códigos HTTP correctos: 400, 401, 403, 404 y 409.
+- **`@EntityGraph`** en las consultas de pedidos para evitar el problema N+1.
+- **Frontend protegido contra XSS**: todo el texto dinámico se escapa antes de pintarlo.
+
+---
+
+## 🚀 Cómo ejecutarlo
+
+### Opción 1 — Desarrollo (sin instalar nada más que Java 21)
+
+```bash
+git clone https://github.com/IzelCorreaBaena/Pedido-Restaurante.git
+cd Pedido-Restaurante
+./mvnw spring-boot:run        # en Windows: mvnw.cmd spring-boot:run
+```
+
+Arranca con una base de datos H2 en memoria y datos de ejemplo.
+
+| | URL |
+|---|---|
+| Aplicación | http://localhost:8080 |
+| Swagger UI | http://localhost:8080/swagger-ui.html |
+| Consola H2 | http://localhost:8080/h2-console (JDBC URL `jdbc:h2:mem:restaurantedb`, usuario `sa`) |
+
+**Usuarios de demo:**
+
+| Usuario | Contraseña | Rol |
+|---|---|---|
+| `cocina` | `cocina123` | Cocina |
+| `admin` | `admin123` | Administración |
+
+### Opción 2 — Con Docker y MySQL (como en producción)
+
+```bash
+docker compose up --build
+```
+
+Levanta MySQL 8 y la aplicación con el perfil `prod` en http://localhost:8080.
+
+### Tests
+
+```bash
+./mvnw test
+```
+
+---
+
+## ☁️ Desplegar en Railway
+
+1. Crea un proyecto en [Railway](https://railway.com) → **Deploy from GitHub repo** y elige este repositorio (detecta el `Dockerfile`).
+2. Añade un servicio **MySQL** al proyecto.
+3. En las variables de la aplicación define:
+
+| Variable | Valor |
+|---|---|
+| `SPRING_PROFILES_ACTIVE` | `prod` |
+| `DB_URL` | `jdbc:mysql://${{MySQL.MYSQLHOST}}:${{MySQL.MYSQLPORT}}/${{MySQL.MYSQLDATABASE}}` |
+| `DB_USER` | `${{MySQL.MYSQLUSER}}` |
+| `DB_PASSWORD` | `${{MySQL.MYSQLPASSWORD}}` |
+| `JWT_SECRET` | una cadena aleatoria de 32 caracteres o más |
+| `ADMIN_PASSWORD` / `COCINA_PASSWORD` | (opcional) contraseñas de los usuarios iniciales |
+
+4. En **Settings → Networking** genera un dominio público. El puerto se toma solo de la variable `PORT`.
 
 ---
 
 ## 📡 API REST
 
-| Método | Endpoint | Descripción |
-|--------|----------|-------------|
-| `GET` | `/api/menu` | Obtener carta del restaurante |
-| `GET` | `/api/mesas` | Número de mesas disponibles |
-| `GET` | `/api/pedidos` | Listar pedidos activos |
-| `POST` | `/api/pedido` | Crear o añadir artículos a un pedido |
-| `POST` | `/api/pedido/{id}/avanzar` | Avanzar estado del pedido |
-| `PUT` | `/api/pedido/{id}/estado` | Cambiar estado manualmente |
-| `POST` | `/api/pedido/{id}/pagar` | Solicitar la cuenta |
-| `DELETE` | `/api/pedido/{id}` | Eliminar un pedido |
-| `GET` | `/api/admin/historial` | Historial de pedidos pagados |
-| `GET` | `/api/admin/historial/hoy` | Resumen estadístico del día |
-| `POST` | `/api/admin/articulo` | Añadir artículo al menú |
-| `PUT` | `/api/admin/articulo/{index}` | Editar artículo del menú |
-| `DELETE` | `/api/admin/articulo/{index}` | Eliminar artículo del menú |
-| `PUT` | `/api/admin/mesas` | Cambiar número de mesas |
+Documentación interactiva completa en `/swagger-ui.html`.
 
----
+| Método | Endpoint | Acceso | Descripción |
+|--------|----------|--------|-------------|
+| `POST` | `/api/auth/login` | Público | Login del personal, devuelve un JWT |
+| `GET` | `/api/menu` | Público | Carta |
+| `GET` | `/api/mesas` | Público | Mesas disponibles |
+| `POST` | `/api/pedidos` | Público | Hacer (o ampliar) un pedido |
+| `POST` | `/api/pedidos/{id}/cuenta` | Público | Pedir la cuenta |
+| `GET` | `/api/pedidos` | Cocina, Admin | Pedidos activos |
+| `POST` | `/api/pedidos/{id}/avanzar` | Cocina, Admin | Avanzar estado en cocina |
+| `POST` | `/api/pedidos/{id}/cobrar` | Cocina, Admin | Confirmar el cobro |
+| `DELETE` | `/api/pedidos/{id}` | Cocina, Admin | Eliminar un pedido |
+| `POST` | `/api/admin/articulos` | Admin | Añadir plato |
+| `PUT` | `/api/admin/articulos/{id}` | Admin | Editar plato |
+| `DELETE` | `/api/admin/articulos/{id}` | Admin | Quitar plato de la carta |
+| `PUT` | `/api/admin/mesas` | Admin | Configurar número de mesas |
+| `PUT` | `/api/admin/pedidos/{id}/estado` | Admin | Cambiar estado manualmente |
+| `GET` | `/api/admin/historial/hoy` | Admin | Resumen de ventas del día |
+| `DELETE` | `/api/admin/historial` | Admin | Limpiar historial |
 
-## 📁 Estructura del proyecto
+Ejemplo:
 
-```
-demo/
-├── src/
-│   └── main/
-│       ├── java/com/JoaIzl/demo/
-│       │   ├── DemoApplication.java       # Punto de entrada
-│       │   ├── RestauranteController.java # Controlador REST
-│       │   ├── Pedido.java                # Entidad pedido
-│       │   ├── Articulo.java              # Entidad artículo (record)
-│       │   └── EstadoPedido.java          # Estados del pedido (enum)
-│       └── resources/
-│           └── static/
-│               ├── index.html             # SPA principal
-│               ├── styles.css             # Estilos
-│               └── script.js             # Lógica frontend
-└── pom.xml
+```bash
+curl -X POST http://localhost:8080/api/pedidos \
+  -H "Content-Type: application/json" \
+  -d '{"nombreCliente":"Ana","mesa":2,"lineas":[{"articuloId":1,"cantidad":2}]}'
 ```
 
 ---
 
-## 🔄 Flujo de un pedido
+## 🔄 Ciclo de vida de un pedido
 
-```
-Cliente hace pedido
-       ↓
-  EN_PREPARACIÓN
-       ↓ (cocina avanza)
-LISTO_PARA_ENTREGAR
-       ↓ (cocina avanza)
-    ENTREGADO
-       ↓ (cliente pide cuenta)
-  CUENTA_PEDIDA
-       ↓ (admin confirma pago)
-     PAGADO → Historial
+```mermaid
+stateDiagram-v2
+    [*] --> EN_PREPARACION: el cliente pide
+    EN_PREPARACION --> LISTO_PARA_ENTREGAR: cocina
+    LISTO_PARA_ENTREGAR --> ENTREGADO: cocina
+    EN_PREPARACION --> CUENTA_PEDIDA: el cliente pide la cuenta
+    LISTO_PARA_ENTREGAR --> CUENTA_PEDIDA: el cliente pide la cuenta
+    ENTREGADO --> CUENTA_PEDIDA: el cliente pide la cuenta
+    CUENTA_PEDIDA --> PAGADO: cocina/admin confirma el cobro
+    PAGADO --> [*]: pasa al historial
 ```
 
 ---
 
-## 👨‍💻 Autor
+## 🧪 Tests
 
-Proyecto desarrollado como práctica de desarrollo web full-stack con Spring Boot y JavaScript vanilla.
+33 tests que se ejecutan en cada *push* con GitHub Actions:
+
+- **Unitarios** (`PedidoTest`): cálculo del IGIC y redondeos, agrupación de líneas, transiciones de estado válidas e inválidas.
+- **Integración** (`*ApiTest`): arrancan la aplicación completa y prueban la API por HTTP, incluida la seguridad (401/403 por rol), la validación, el flujo completo de un pedido y que el cliente no pueda fijar el precio.
+
+---
+
+## 📱 Responsive
+
+<img src="docs/capturas/07-movil.png" alt="Vista móvil" width="280">
+
+---
+
+## 💻 Autoría
+
+**Izel Correa Baena** — Estudiante de DAM en el CIFP Villa de Agüimes (Gran Canaria)
+
+[GitHub](https://github.com/IzelCorreaBaena) · [LinkedIn](https://www.linkedin.com/in/izel-correa)
